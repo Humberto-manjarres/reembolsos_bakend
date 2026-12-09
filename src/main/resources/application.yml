@@ -1,0 +1,28 @@
+server:
+  port: ${SERVER_PORT:8080}
+spring:
+  application:
+    name: reembolsos
+  r2dbc:
+    url: ${DB_R2DBC_URL:r2dbc:postgresql://localhost:5433/reembolsos}
+    username: ${DB_USUARIO:reembolsos}
+    password: ${DB_CLAVE}
+    pool:
+      initial-size: 5
+      max-size: 20
+  flyway:
+    url: ${DB_JDBC_URL:jdbc:postgresql://localhost:5433/reembolsos}
+    user: ${DB_USUARIO:reembolsos}
+    password: ${DB_CLAVE}
+    group: true
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+app:
+  zona-horaria: America/Bogota
+  seguridad:
+    token-servicio: ${APP_TOKEN_SERVICIO}
+logging:
+  level:
+    reactor.netty: WARN
+    org.springframework.web: INFO

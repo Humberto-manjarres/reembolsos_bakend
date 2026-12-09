@@ -1,0 +1,15 @@
+# Solo desarrollo local. Los valores por defecto de credenciales NO son para producción.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: reembolsos
+      POSTGRES_USER: ${DB_USUARIO:-reembolsos}
+      POSTGRES_PASSWORD: ${DB_CLAVE:-reembolsos_local}
+    ports:
+      - "${DB_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d reembolsos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
