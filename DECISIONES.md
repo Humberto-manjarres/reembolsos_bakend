@@ -334,7 +334,7 @@ Inicio: 09:07 · Fin de la Parte 1: 10:52 · Fin: <hora>
 - **Decisión:** k6 con `constant-arrival-rate` 200/min durante 2 min, claves y facturas únicas por iteración, umbral `p(95)<600`, ejecutado con la imagen `grafana/k6` (sin instalar nada).
 - **Por qué:** controla la tasa como el pico real y falla sola si no cumple.
 - **Consecuencias y trade-offs:** medido en una máquina local con 1 instancia; no representa producción (registro las condiciones).
-- **Dónde se ve:** `carga/post-reembolsos.js`, README (resultado y condiciones).
+- **Dónde se ve:** **no se ejecutó por tiempo**: el script `carga/post-reembolsos.js` no existe y no hay medición. Es la decisión de herramienta para cuando se haga (ver "Lo que dejé fuera y por qué").
 
 ### D-35 Lo que decidí no hacer
 - **Tema:** otro
