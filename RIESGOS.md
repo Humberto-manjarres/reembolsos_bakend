@@ -16,4 +16,3 @@ Escala: Alta / Media / Baja. Estado de la solución: Parte 1 implementada y prob
 | R-10 | **Crecimiento de `reembolso`** (≈ 7.000 filas/día) e índices de idempotencia sin expiración. | Alta | Bajo | Índices únicos por clave; ninguna consulta de la ruta crítica recorre la tabla. Pendiente: política de retención de claves. |
 | R-11 | **Token de servicio único y estático**: si se filtra, da acceso total; sin rotación. | Baja | Alto | Comparación en tiempo constante, sin valor por defecto, arranque fallido si falta (D-41). Pendiente: rotación con dos tokens válidos. |
 | R-12 | **Cambio de reglas de negocio** (ámbito del deducible), como pasó en 2.9.0 y 2.8.4. | Media | Alto | Ámbito decidido en un solo lugar (`ClaveDeducible.de`) con prueba de regresión INC-8830. |
-| R-13 | **"Un solo comando"** levanta solo Postgres; la app corre con `bootRun`. | Alta | Bajo | Documentado en README; meter la app al compose es la Fase 7. |

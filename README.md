@@ -12,10 +12,25 @@ Diseño: `docs/DISENO.md` · Plan: `docs/PLAN.md` · Decisiones: `DECISIONES.md`
 | 2. Envío al SPT (outbox), simulador, cifrado, prueba de contrato | Pendiente (el reembolso aprobado ya deja su fila en `pago_pendiente`) |
 | 3. INCIDENTE, RIESGOS, GUIA-EXTENSION, prueba de carga | Pendiente |
 
-## Requisitos
+## Levantar todo con un solo comando (solo se necesita Docker)
+
+```bash
+docker compose up -d --build
+```
+
+Construye la imagen de la aplicación (`Dockerfile`, compila dentro del contenedor: no hace falta JDK), levanta PostgreSQL 17 y arranca la API cuando la BD está sana. Flyway crea el esquema (V1) y carga la semilla (V2).
+
+- API: `http://localhost:8080`
+- Token: `Authorization: Bearer token-local-de-desarrollo` (valor solo local; se cambia con `APP_TOKEN_SERVICIO` en `.env`)
+- Postgres: `localhost:5433`
+- Ver logs: `docker compose logs -f reembolsos`
+- Volver a la semilla limpia: `docker compose down -v` y de nuevo `docker compose up -d --build`
+
+
+## Requisitos para desarrollar
 
 - JDK 17 (el wrapper de Gradle 9.9.3 descarga el resto).
-- Docker (solo para levantar PostgreSQL 17).
+- Docker.
 
 ## Pruebas (un solo comando, sin base de datos)
 
@@ -27,7 +42,7 @@ JAVA_HOME="/c/Program Files/Java/jdk-17" ./gradlew test
 
 76 pruebas: reglas de negocio con los casos de la semilla (incluida la regresión del incidente INC-8830), idempotencia, factura duplicada, orden de bloqueo, controllers, errores HTTP y seguridad. Reporte: `build/reports/tests/test/index.html`.
 
-## Ejecutar localmente
+## Ejecutar localmente sin Docker para la app (desarrollo)
 
 ```bash
 cp .env.example .env                 # valores solo de desarrollo

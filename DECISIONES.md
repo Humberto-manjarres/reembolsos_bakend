@@ -1,6 +1,8 @@
 # Registro de decisiones — DS-BE-20261118-17w5
 Inicio: 09:07 · Fin de la Parte 1: 10:52 · Fin: 11:04
 
+> **Nota posterior a la entrega:** después de la hora de fin (11:04) agregué el contenedor de la app al `docker-compose.yml` (`Dockerfile`, `.dockerignore`), para que el servicio pueda ejecutarse y verificarse con un solo comando. No cambia la lógica del servicio.
+
 ## Supuestos
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
 |---|---|---|---|
@@ -310,7 +312,7 @@ Inicio: 09:07 · Fin de la Parte 1: 10:52 · Fin: 11:04
 - **Tema:** operación
 - **Contexto:** "todo debe correr localmente con un solo comando".
 - **Alternativas consideradas:** `bootRun` + Postgres instalado (depende de la máquina).
-- **Decisión:** `docker compose up -d --build` levanta Postgres, el simulador y la app (healthchecks y `depends_on`); valores de desarrollo solo en el compose / `.env` local, nunca en `application.yml`.
+- **Decisión:** `docker compose up -d --build` levanta Postgres y la app (healthcheck y `depends_on`); el simulador del SPT no se implementó (Parte 2 pendiente); valores de desarrollo solo en el compose / `.env` local, nunca en `application.yml`.
 - **Por qué:** reproducible en cualquier máquina con Docker.
 - **Consecuencias y trade-offs:** el compose tiene secretos de desarrollo visibles (marcados "solo local").
 - **Dónde se ve:** `docker-compose.yml`, `.env.example`, `README.md`.
@@ -412,9 +414,9 @@ Inicio: 09:07 · Fin de la Parte 1: 10:52 · Fin: 11:04
 - **Tema:** proceso
 - **Contexto:** la Parte 1 se implementó antes que la Parte 2; varias piezas del diseño solo sirven para la Parte 2.
 - **Alternativas consideradas:** implementar todo el árbol de `CLAUDE.md` desde el inicio.
-- **Decisión:** (1) los gateways de acumulado reciben `ClaveDeducible` en lugar de `(ambito, ambitoId)`; (2) el plazo de 90 días es una constante del caso de uso, no una propiedad; (3) no se crearon todavía `DatosPago`, `consultarDatosPago`, `AseguradoRow`, `EstadoEnvio` ni `@EnableScheduling` (sin uso en la Parte 1); (4) `PagoPendienteAdapter` solo registra la fila del outbox; (5) la semilla queda **en claro** hasta la Fase 8 (V3 de cifrado); (6) `docker-compose.yml` levanta solo Postgres (la app y el simulador entran en la Fase 7).
+- **Decisión:** (1) los gateways de acumulado reciben `ClaveDeducible` en lugar de `(ambito, ambitoId)`; (2) el plazo de 90 días es una constante del caso de uso, no una propiedad; (3) no se crearon todavía `DatosPago`, `consultarDatosPago`, `AseguradoRow`, `EstadoEnvio` ni `@EnableScheduling` (sin uso en la Parte 1); (4) `PagoPendienteAdapter` solo registra la fila del outbox; (5) la semilla queda **en claro** hasta la Fase 8 (V3 de cifrado); (6) `docker-compose.yml` levanta Postgres y la app (imagen multi-etapa desde el `Dockerfile`); el simulador del SPT entra con la Parte 2.
 - **Por qué:** gateways y modelos solo con lo que usa un caso de uso implementado; menos código sin probar.
-- **Consecuencias y trade-offs:** mientras no se haga la Fase 8, documento y cuenta de la semilla están en claro en la BD local; mientras no se haga la Fase 7, "un solo comando" levanta solo la BD (la app corre con `bootRun`).
+- **Consecuencias y trade-offs:** mientras no se haga la Fase 8, documento y cuenta de la semilla están en claro en la BD local. `docker compose up -d --build` levanta BD + app sin JDK instalado; la imagen compila sin correr pruebas (se corren con `./gradlew test`).
 - **Dónde se ve:** `AcumuladoGateway`, `ReembolsoUseCase.PLAZO_SOLICITUD_DIAS`, `docker-compose.yml`, `V2__datos_semilla.sql`.
 
 ## Lo que dejé fuera y por qué
@@ -428,7 +430,6 @@ Prioricé que la Parte 1 funcionara y estuviera verificada contra Postgres real 
 - **Simulador del SPT y prueba de contrato:** no implementados.
 - **Prueba de carga de POST /reembolsos:** no se ejecutó (k6, D-34); no tengo una medición del p95. El diseño es O(1) por solicitud, pero no lo puedo afirmar con un número.
 - Prueba automática de concurrencia con Postgres real (Testcontainers): necesita aprobar dependencias nuevas y Docker en `./gradlew test`; la cubrí con diseño (DISENO §9.3) y una prueba manual de 10 solicitudes en paralelo (D-33).
-- "Un solo comando": hoy `docker compose` levanta solo Postgres y la app corre con `bootRun`.
 - Umbral de cobertura con JaCoCo: no aporta al criterio de completitud dentro del tiempo.
 - Endpoint de reconsideración: el enunciado pide documentarlo, no implementarlo (GUIA-EXTENSION.md).
 - Expiración de claves de idempotencia y rotación de la clave de cifrado: diseñadas (prefijo `v1:`), no implementadas.

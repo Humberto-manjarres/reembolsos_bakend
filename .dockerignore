@@ -1,0 +1,8 @@
+.git
+.gradle
+.claude
+build
+postman
+docs
+*.md
+.env
