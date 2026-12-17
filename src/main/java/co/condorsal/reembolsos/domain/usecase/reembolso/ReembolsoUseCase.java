@@ -76,13 +76,13 @@ public class ReembolsoUseCase {
             return Mono.error(new CampoInvalidoException(RECURSO, invalidos));
         }
         Reembolso normalizada = normalizar(solicitud);
-        UUID clave = UUID.fromString(claveIdempotencia.trim());
+        UUID clave = UUID.fromString(claveIdempotencia.trim());// se convierte en un objeto UUID.
         String huella = huella(normalizada);
 
         return aseguradoGateway.consultarAsegurado(normalizada.getAseguradoId())
                 .switchIfEmpty(Mono.error(() ->
                         new RecursoNoEncontradoException(RECURSO_ASEGURADO, normalizada.getAseguradoId())))
-                .flatMap(asegurado -> reembolsoGateway.consultarPorClaveIdempotencia(clave)
+                .flatMap(asegurado -> reembolsoGateway.consultarPorClaveIdempotencia(clave)//solo retorna un reembolso si existe
                         .flatMap(existente -> respuestaIdempotente(existente, huella))
                         .switchIfEmpty(Mono.defer(() -> decidir(normalizada, asegurado, clave, huella, hoy))))
                 .onErrorResume(RestriccionUnicaException.class,
@@ -104,9 +104,9 @@ public class ReembolsoUseCase {
                 .build();
         MotivoRechazo motivo = motivoRechazo(asegurado, solicitud.getFechaAtencion(), hoy);
         if (motivo != null) {
-            return registrarRechazo(base, motivo);
+            return registrarRechazo(base, motivo);/** REGISTRAR REEMBOLSO RECHAZADO*/
         }
-        return transaccionGateway.enTransaccion(() -> registrarAprobado(base, asegurado));
+        return transaccionGateway.enTransaccion(() -> registrarAprobado(base, asegurado)); /** REGISTRAR REEMBOLSO APROBADO*/
     }
 
     /** Primer motivo que aplique, en orden: no activo → fuera de vigencia → fuera de plazo. */
@@ -151,8 +151,8 @@ public class ReembolsoUseCase {
     private Mono<Reembolso> aplicar(Reembolso base, String id, Poliza poliza, AnioPoliza anio,
                                     AcumuladoDeducible deducible, AcumuladoAsegurado tope) {
         long valorFactura = base.getValorFactura();
-        long saldoDeducible = Math.max(0, poliza.getDeducibleAnual() - deducible.deducibleConsumido());
-        long deducibleAplicado = Math.min(valorFactura, saldoDeducible);
+        long saldoDeducible = Math.max(0, poliza.getDeducibleAnual() - deducible.deducibleConsumido());/**es lo que el asegurado todavía tiene que pagar de su bolsillo*/
+        long deducibleAplicado = Math.min(valorFactura, saldoDeducible);/** se escoge el menor deducible_consumido*/
         long bruto = (valorFactura - deducibleAplicado) * poliza.getPorcentajeReembolso() / 100;
         long saldoTope = Math.max(0, poliza.getTopeAnualAsegurado() - tope.reembolsado());
         long valorReembolsado = Math.min(bruto, saldoTope);
@@ -195,8 +195,8 @@ public class ReembolsoUseCase {
     }
 
     private static Mono<Reembolso> respuestaIdempotente(Reembolso existente, String huella) {
-        return huella.equals(existente.getHashSolicitud())
-                ? Mono.just(existente)
+        return huella.equals(existente.getHashSolicitud())//si son iguales, quiere decir que existe ese Hash en BD
+                ? Mono.just(existente)// se retorna el mismo objeto reembolso
                 : Mono.error(new ClaveIdempotenciaReutilizadaException());
     }
 
@@ -223,7 +223,7 @@ public class ReembolsoUseCase {
         if (s.getValorFactura() <= 0) invalidos.put("valorFactura", "debe ser mayor que cero");
         if (!PATRON_CIE10.matcher(s.getDiagnosticoCie10().trim()).matches())
             invalidos.put("diagnosticoCie10", "no es un código CIE-10 válido");
-        if (!PATRON_UUID.matcher(claveIdempotencia.trim()).matches()) invalidos.put(CAMPO_CLAVE, "debe ser un UUID");
+        if (!PATRON_UUID.matcher(claveIdempotencia.trim()).matches()) invalidos.put(CAMPO_CLAVE, "debe ser un UUID");//valida si tiene formato UUID
         return invalidos;
     }
 

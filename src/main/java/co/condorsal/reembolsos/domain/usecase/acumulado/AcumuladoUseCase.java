@@ -38,16 +38,16 @@ public class AcumuladoUseCase {
 
     private Mono<ResumenAcumulado> resumir(Asegurado asegurado, LocalDate fecha) {
         Poliza poliza = asegurado.getPoliza();
-        if (!poliza.cubre(fecha)) {
+        if (!poliza.cubre(fecha)) {/** ¿La no fecha está entre inicio_vigencia y fin_vigencia? si es así error 400*/
             return Mono.error(new CampoInvalidoException(RECURSO, Map.of("fecha", "fuera de la vigencia de la póliza")));
         }
-        AnioPoliza anio = poliza.anioPolizaDe(fecha);
+        AnioPoliza anio = poliza.anioPolizaDe(fecha);/** Calcula el periodo de 12 meses donde cae la fecha*/
         Mono<Long> deducible = acumuladoGateway.consultarDeducible(ClaveDeducible.de(poliza, asegurado.getId()), anio.desde())
                 .map(AcumuladoDeducible::deducibleConsumido)
-                .defaultIfEmpty(0L);
+                .defaultIfEmpty(0L);/**si no regresa fila utiliza 0L*/
         Mono<Long> reembolsado = acumuladoGateway.consultarAcumuladoAsegurado(asegurado.getId(), anio.desde())
                 .map(AcumuladoAsegurado::reembolsado)
-                .defaultIfEmpty(0L);
+                .defaultIfEmpty(0L);/**si no regresa fila utiliza 0L*/
         return Mono.zip(deducible, reembolsado)
                 .map(t -> ResumenAcumulado.builder()
                         .aseguradoId(asegurado.getId())
