@@ -26,7 +26,10 @@ public class Poliza {
         return !fecha.isBefore(inicioVigencia) && !fecha.isAfter(finVigencia);
     }
 
-    /** Solo es válido para fechas cubiertas por la póliza. */
+    /** Solo es válido para fechas cubiertas por la póliza.
+     * Ejemplo: POL-102 (inicio_vigencia 2025-02-15, fin_vigencia 2027-02-14) y fecha solicitud = 2026-11-2
+     *  Resultado: AnioPoliza(desde = 2026-02-15, hasta = 2027-02-14)
+     * */
     public AnioPoliza anioPolizaDe(LocalDate fecha) {
         long aniosCompletos = ChronoUnit.YEARS.between(inicioVigencia, fecha);
         LocalDate desde = inicioVigencia.plusYears(aniosCompletos);

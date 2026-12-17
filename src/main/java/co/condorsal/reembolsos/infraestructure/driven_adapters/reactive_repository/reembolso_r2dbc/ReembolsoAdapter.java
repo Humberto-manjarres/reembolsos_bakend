@@ -21,6 +21,8 @@ public class ReembolsoAdapter implements ReembolsoGateway {
 
     static final String SQL_SIGUIENTE_ID = "SELECT nextval('reembolso_seq') AS siguiente";
     static final String SQL_STATE_VIOLACION_UNICA = "23505";
+    static final String SQL_REGISTRAR_ORDEN_PAGO =
+            "UPDATE reembolso SET estado_pago = 'ENVIADA', orden_pago = :ordenPago WHERE id = :id";
 
     private final R2dbcEntityTemplate template;
     private final DatabaseClient databaseClient;
@@ -55,6 +57,15 @@ public class ReembolsoAdapter implements ReembolsoGateway {
     @Override
     public Mono<Reembolso> consultarPorClaveIdempotencia(UUID claveIdempotencia) {
         return repository.findByClaveIdempotencia(claveIdempotencia).map(mapper::toDomain);
+    }
+
+    @Override
+    public Mono<Void> registrarOrdenPago(String reembolsoId, String ordenId) {
+        return databaseClient.sql(SQL_REGISTRAR_ORDEN_PAGO)
+                .bind("ordenPago", ordenId)
+                .bind("id", reembolsoId)
+                .fetch().rowsUpdated()
+                .then();
     }
 
     /** Solo índices únicos (23505); FK o CHECK violados siguen como error inesperado. */

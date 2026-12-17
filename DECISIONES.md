@@ -419,6 +419,66 @@ Inicio: 09:07 · Fin de la Parte 1: 10:52 · Fin: 11:04
 - **Consecuencias y trade-offs:** mientras no se haga la Fase 8, documento y cuenta de la semilla están en claro en la BD local. `docker compose up -d --build` levanta BD + app sin JDK instalado; la imagen compila sin correr pruebas (se corren con `./gradlew test`).
 - **Dónde se ve:** `AcumuladoGateway`, `ReembolsoUseCase.PLAZO_SOLICITUD_DIAS`, `docker-compose.yml`, `V2__datos_semilla.sql`.
 
+> **Posterior a la entrega (rama `lab/outbox_spt`, Fase 6):** D-44 a D-50 son supuestos tomados al implementar el envío al SPT por outbox. Están marcados como **supuesto** y pendientes de confirmar.
+
+### D-44 (supuesto) Parámetros del outbox como constantes del caso de uso; solo el horario es configurable
+- **Tema:** proceso
+- **Contexto:** DISENO §10.4 propone `spt.max-intentos`, `spt.lease`, `spt.backoff-*` como propiedades.
+- **Alternativas consideradas:** todas como propiedades (más cableado y un objeto de configuración nuevo en el dominio).
+- **Decisión:** 5 llamadas por ciclo, 200 ms entre inicios, lease 60 s, 12 intentos y backoff 30 s → 30 min son constantes de `PagoUseCase` (como el plazo de 90 días, D-43); el horario (`SPT_HORARIO_DIAS`, `SPT_HORARIO_APERTURA`, `SPT_HORARIO_CIERRE`) y el intervalo (`SPT_INTERVALO_ENVIO`) sí son variables de entorno.
+- **Por qué:** el horario hay que ampliarlo para la demo con el simulador; el resto sale del contrato y no cambia por ambiente.
+- **Consecuencias y trade-offs:** cambiar un límite exige recompilar.
+- **Dónde se ve:** `PagoUseCase`, `UsecaseConfig.horarioSpt`, `application.yml`.
+
+### D-45 (supuesto) Backoff sin jitter
+- **Tema:** patrón
+- **Contexto:** DISENO §5.4 propone ±20 % de jitter.
+- **Alternativas consideradas:** jitter aleatorio (pruebas no deterministas o un generador inyectado).
+- **Decisión:** `min(30 s · 2^(intentos−1), 30 min)` sin jitter.
+- **Por qué:** el cupo global de 5 llamadas por segundo ya impide que los reintentos se amontonen sobre el SPT.
+- **Consecuencias y trade-offs:** filas que fallaron juntas se reintentan juntas, pero siguen limitadas por el cupo.
+- **Dónde se ve:** `PagoUseCase.backoff`.
+
+### D-46 (supuesto) Cómo cuenta cada resultado del SPT
+- **Tema:** integración
+- **Contexto:** DISENO §5.2 no dice si 401/403 ni el GET vacío cuentan intento.
+- **Decisión:** cuentan intento: ambiguo (timeout, conexión, 5xx, 503 sin `FUERA_DE_HORARIO`, 201/409 sin `ordenId`, otros estados) y 401/403 (conservan el estado; el adapter registra `log.error`). No cuentan: `FUERA_DE_HORARIO` y el GET vacío (vuelve a `PENDIENTE` de inmediato). 400 → `FALLIDA` en el primer intento. Al llegar a 12 intentos → `FALLIDA` con `log.error`.
+- **Por qué:** una llave mal configurada no debe reintentar para siempre; el horario y el GET vacío no son fallos.
+- **Consecuencias y trade-offs:** con la llave mal configurada durante ~4 h, los pagos quedan `FALLIDA` y hay que reprocesarlos a mano.
+- **Dónde se ve:** `PagoUseCase.aplicarResultadoEnvio`, `aplicarResultadoConsulta`.
+
+### D-47 (supuesto) Formatos de respuesta del SPT
+- **Tema:** integración
+- **Contexto:** el contrato no fija el cuerpo del 503 ni el del 400, y S-15 asume la forma del GET.
+- **Decisión:** 503 es `FUERA_DE_HORARIO` si el cuerpo contiene ese texto (sin depender del nombre del campo); el GET devuelve un arreglo JSON de órdenes con `ordenId` y se toma la primera; el cuerpo del 400 no se lee (puede repetir valores enviados) y se registra solo "HTTP 400".
+- **Por qué:** la lectura más tolerante que no expone datos sensibles.
+- **Consecuencias y trade-offs:** si el GET viene envuelto en un objeto, se trata como ambiguo y se reintenta; se ajusta en el adapter y en la prueba de contrato (Fase 9).
+- **Dónde se ve:** `SptConsumerAdapter`, `SptConsumerAdapterTest`.
+
+### D-48 (supuesto) `FUERA_DE_HORARIO` con el reloj local abierto
+- **Tema:** operación
+- **Contexto:** si los relojes de la app y del SPT difieren en el borde de la ventana (06:00), reprogramar a "la próxima apertura" retrasaría el pago un día.
+- **Decisión:** si para el reloj local el SPT está abierto, se reintenta en 30 s sin contar intento; si está cerrado, a la próxima apertura.
+- **Por qué:** evita perder un día por segundos de diferencia de reloj.
+- **Consecuencias y trade-offs:** algunas llamadas extra en el borde de la ventana (todas dentro del cupo).
+- **Dónde se ve:** `PagoUseCase.reprogramarFueraDeHorario`, `HorarioSpt`.
+
+### D-49 (supuesto) Confirmación en una transacción del caso de uso; las transiciones no retroceden una fila confirmada
+- **Tema:** patrón
+- **Contexto:** DISENO §5.2 ponía la transacción dentro del adapter (`registrarEnvioConfirmado`).
+- **Decisión:** `PagoUseCase` envuelve `PagoPendienteGateway.marcarEnviada` y `ReembolsoGateway.registrarOrdenPago` en `TransaccionGateway.enTransaccion` (la misma unidad de trabajo del reembolso). Todo `UPDATE` posterior al envío exige `estado IN ('PENDIENTE','VERIFICAR')`.
+- **Por qué:** cada adapter toca solo su tabla y la regla "los dos o ninguno" queda visible y probada en el caso de uso; si otra instancia ya confirmó la fila (lease vencido), nadie la retrocede.
+- **Consecuencias y trade-offs:** `PagoUseCase` depende de cinco gateways.
+- **Dónde se ve:** `PagoUseCase.confirmar`, `PagoPendienteAdapter`.
+
+### D-50 (supuesto) Envío apagado en docker compose hasta tener el simulador
+- **Tema:** operación
+- **Contexto:** el compose aún no levanta el simulador del SPT (Fase 7); con el envío encendido, cada pago agotaría sus 12 intentos y quedaría `FALLIDA`.
+- **Decisión:** `PagoScheduler` se puede apagar con `SPT_ENVIO_HABILITADO=false` (por defecto `true` en `application.yml`); el compose lo deja en `false` y define `SPT_API_KEY` y `SPT_URL` solo de desarrollo. La app no arranca sin `SPT_API_KEY` (como el token, D-41).
+- **Por qué:** `docker compose up` sigue funcionando con un comando sin dañar los pagos pendientes.
+- **Consecuencias y trade-offs:** en compose los aprobados quedan `PENDIENTE` hasta la Fase 7, que debe poner `SPT_ENVIO_HABILITADO=true`.
+- **Dónde se ve:** `PagoScheduler`, `docker-compose.yml`, `.env.example`.
+
 ## Lo que dejé fuera y por qué
 
 Prioricé que la Parte 1 funcionara y estuviera verificada contra Postgres real (incluida la concurrencia), y documentar la Parte 3. La Parte 2 está diseñada (`docs/DISENO.md` §5–§7, D-14 a D-27) pero **no implementada**:

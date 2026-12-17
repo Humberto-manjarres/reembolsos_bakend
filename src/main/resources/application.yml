@@ -22,6 +22,17 @@ app:
   zona-horaria: America/Bogota
   seguridad:
     token-servicio: ${APP_TOKEN_SERVICIO}
+spt:
+  url: ${SPT_URL:http://localhost:8090}
+  api-key: ${SPT_API_KEY}
+  timeout: 10s
+  intervalo-envio: ${SPT_INTERVALO_ENVIO:1s}
+  envio:
+    habilitado: ${SPT_ENVIO_HABILITADO:true}
+  horario:
+    dias: "${SPT_HORARIO_DIAS:MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY,SATURDAY}"
+    apertura: "${SPT_HORARIO_APERTURA:06:00}"
+    cierre: "${SPT_HORARIO_CIERRE:20:00}"
 logging:
   level:
     reactor.netty: WARN

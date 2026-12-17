@@ -15,4 +15,7 @@ public interface ReembolsoGateway {
     Mono<Reembolso> consultarReembolso(String id);
 
     Mono<Reembolso> consultarPorClaveIdempotencia(UUID claveIdempotencia);
+
+    /** El SPT confirmó la orden: estado_pago = ENVIADA y orden_pago = ordenId. */
+    Mono<Void> registrarOrdenPago(String reembolsoId, String ordenId);
 }
